@@ -1,61 +1,91 @@
-# Planty :: The Soggy🌱 - Client 
+# Planty :: The Soggy🌱 - Client
 
-- reads hygrometer
-- starts water pump
-- sends mails 
-- sends data to API
-- optimize hygrometer corrosion by only adding power when measuring
-- add ultrasonic water level measurement
+Node.js client that runs on a Raspberry Pi (or any computer) and controls an
+Arduino via [Johnny-Five](https://johnny-five.io):
+
+- reads the hygrometer (only powered while measuring, against corrosion)
+- measures the water level with an ultrasonic sensor
+- starts the water pump when the soil is dry and the tank has water
+- sends the data to the Soggy API
+- sends a mail when the water tank runs low
+
+## Requirements
+
+- Node.js 22.9 or newer (Node 24 LTS recommended, see `.nvmrc`)
+- An Arduino connected via USB, flashed with
+  [PingFirmata](https://github.com/rwaldron/johnny-five/wiki/Proximity#pingfirmata)
+  (StandardFirmata plus support for the HC-SR04 ultrasonic sensor)
+
+## Getting started
+
+    npm install
+    cp .env.example .env   # adjust the values
+    npm start
+
+Run in production with pm2: `pm2 start process.yml`.
+
+The serial port of the Arduino is detected automatically. Set `SERIAL_PORT`
+(e.g. `/dev/ttyACM0`) if you have more than one serial device connected.
 
 ## Configuration
 
-### Environment Variables
+All settings are environment variables, usually kept in `.env`. See
+[`.env.example`](.env.example) for every option and its default.
 
-    API_ENDPOINT : Backend URL
-    WATERING_TRIGGER_VALUE : 1024 (dry) - 200 (in water)
-    WATERING_TIME : in MS (5000 is a good value)
-    MEASURE_INTERVAL : How often should be measured in ms (the more often you measure, faster corrosion on Hygro)
-    PLANT_ID : From API
-    WATER_TANK_DEPTH: in mm
-    MIN_WATER_LEVEL : in mm
-send mail additionaly to api call  
-***gmail** account required
-    
-    MAIL_USER: 'you@gmail.com' 
-    MAIL_PASS: 'yourpassword'
-    MAIL_RECEIVER: 'yourPlant@your-domain.com'
-    
+| Variable | Default | Description |
+| --- | --- | --- |
+| `SERIAL_PORT` | auto | Serial port of the Arduino |
+| `DEBUG` | `false` | Dry run: the pump is never switched on, sensors log every reading |
+| `API_ENDPOINT` / `API_PATH` | `http://localhost:3000` / `/api/data` | Backend URL |
+| `PLANT_ID` | – | Plant id from the API. Without it no data is sent |
+| `WATERING_TRIGGER_VALUE` | `800` | 1023 (dry) … 200 (in water). Water when the reading is above |
+| `WATERING_TIME` | `5000` | How long the pump runs, in ms |
+| `MEASURE_INTERVAL` | `1800000` | How often to measure, in ms. More often means faster corrosion of the hygrometer |
+| `MEASURE_SAMPLES` | `10` | Readings averaged per measurement |
+| `WATER_TANK_DEPTH` | `150` | Distance sensor to tank bottom, in mm |
+| `MIN_WATER_LEVEL` | `30` | Below this water height (mm) the pump stays off and a mail is sent |
 
+Optional low water mail (at most one per `MAIL_INTERVAL`, default 24 h):
 
-### Pin Setup
+| Variable | Description |
+| --- | --- |
+| `MAIL_USER` / `MAIL_PASS` | SMTP login. For Gmail create an [app password](https://support.google.com/accounts/answer/185833), the normal password no longer works |
+| `MAIL_RECEIVER` | Recipient |
+| `MAIL_SERVICE` | Well-known service name, default `gmail` |
+| `MAIL_HOST` / `MAIL_PORT` | Custom SMTP server instead of `MAIL_SERVICE` |
 
-**Hygro:**
- 
- Hygro
- `{pin: 'A0'}`
- 
- Power
-  `{pin: 3}`
+## Pin Setup
 
-**Water**
+| Part | Pin |
+| --- | --- |
+| Hygrometer signal | `A0` |
+| Hygrometer power | `3` (only powered while measuring, against corrosion) |
+| Water pump | `A1` |
+| Ultrasonic sensor HC-SR04 | `2` |
 
- Pump
- `{pin: A1}`
- 
+## Self test
 
-**Proximity:**
- 
- Pin: `{pin: 2}` 
+Check the hardware one part at a time:
 
+    npm run self-test -- hygro   # print soil moisture readings
+    npm run self-test -- level   # print water level readings
+    npm run self-test -- pump    # run the pump once
+    npm run self-test -- mail    # send a test mail
 
+## Development
+
+    npm test       # unit tests (node:test, no hardware needed)
+    npm run lint   # ESLint
+
+## Safety
+
+On `SIGINT`/`SIGTERM` and on unexpected errors the client switches the pump and
+the hygrometer off before exiting. Without a reading from the water level
+sensor the pump is never started, so it cannot run dry.
 
 ## Todo
 - Create Authentification Stuff
-- Create initialization Script
-- Create secure crash system // Shut down all pins
 - Create Script to connect Soggy automatically to Web-Server
-
-
 
 ## Parts
 

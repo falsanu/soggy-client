@@ -1,17 +1,10 @@
+# pm2 process file: `pm2 start process.yml`
+# Configuration lives in .env (see .env.example).
 apps:
-  - script   : index.js
-    name     : 'soggy-client'
+  - script: index.js
+    name: 'soggy-client'
     instances: 1
-    exec_mode : fork
-    env    :
-      API_ENDPOINT : localhost:3000
-      DEBUG : 0
-      WATERING_TRIGGER_VALUE : 800
-      WATERING_TIME : 5000
-      MEASURE_INTERVAL : 1800000
-      MIN_WATER_LEVEL : 30
-      WATER_TANK_DEPTH : 150
-#      PLANT_ID :
-#      MAIL_USER : 
-#      MAIL_PASS : 
-#      MAIL_RECEIVER : 
+    exec_mode: fork
+    node_args: '--env-file-if-exists=.env'
+    # pm2 sends SIGINT first; the client switches the pump off before exiting.
+    kill_timeout: 3000
